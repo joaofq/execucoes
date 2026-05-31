@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Penhora de Bens — Controle de Execução</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #ffffff; --bg-sec: #f5f5f3; --bg-ter: #eceae5;
+  --text: #1a1a18; --text-sec: #6b6b66; --text-ter: #a0a09a;
+  --border: rgba(0,0,0,0.09); --border-med: rgba(0,0,0,0.16);
+  --radius: 8px; --radius-lg: 12px;
+  --success-bg:#eaf3de;--success-text:#3b6d11;
+  --danger-bg:#fcebeb;--danger-text:#a32d2d;
+  --warning-bg:#faeeda;--warning-text:#854f0b;
+  --info-bg:#e6f1fb;--info-text:#185fa5;
+  --neutral-bg:#f1efe8;--neutral-text:#5f5e5a;
+}
+@media(prefers-color-scheme:dark){:root{
+  --bg:#1c1c1a;--bg-sec:#242422;--bg-ter:#2c2c29;
+  --text:#f0efea;--text-sec:#a0a09a;--text-ter:#6b6b66;
+  --border:rgba(255,255,255,0.08);--border-med:rgba(255,255,255,0.16);
+  --success-bg:#173404;--success-text:#c0dd97;
+  --danger-bg:#501313;--danger-text:#f09595;
+  --warning-bg:#412402;--warning-text:#fac775;
+  --info-bg:#042c53;--info-text:#85b7eb;
+  --neutral-bg:#2c2c2a;--neutral-text:#b4b2a9;
+}}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg-ter);color:var(--text);font-size:14px;line-height:1.5;min-height:100vh;}
+
+/* Topbar */
+.topbar{background:var(--bg);border-bottom:0.5px solid var(--border);padding:0 1.5rem;display:flex;align-items:center;gap:1rem;height:52px;position:sticky;top:0;z-index:50;}
+.topbar .logo{font-size:14px;font-weight:600;display:flex;align-items:center;gap:7px;}
+.spacer{flex:1;}
+.topbar-info{font-size:12px;color:var(--text-sec);}
+
+/* Container */
+.container{max-width:1100px;margin:0 auto;padding:1.5rem;}
+
+/* Stats */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:1.5rem;}
+@media(max-width:650px){.stats{grid-template-columns:repeat(2,1fr);}}
+.stat-card{background:var(--bg);border:0.5px solid var(--border);border-radius:var(--radius-lg);padding:.9rem 1.1rem;}
+.stat-card .val{font-size:24px;font-weight:600;}
+.stat-card .lbl{font-size:11px;color:var(--text-sec);margin-top:2px;}
+
+/* Toolbar */
+.toolbar{display:flex;gap:8px;margin-bottom:1rem;flex-wrap:wrap;align-items:center;}
+.toolbar input[type=text]{flex:1;min-width:180px;padding:7px 11px;border:0.5px solid var(--border-med);border-radius:var(--radius);background:var(--bg);color:var(--text);font-size:13px;outline:none;}
+.toolbar input:focus{border-color:var(--info-text);}
+
+/* Botões */
+.btn{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:var(--radius);font-size:13px;font-weight:500;cursor:pointer;border:0.5px solid var(--border-med);background:var(--bg);color:var(--text);transition:background .12s;}
+.btn:hover{background:var(--bg-sec);}
+.btn-primary{background:var(--text);color:var(--bg);border-color:var(--text);}
+.btn-primary:hover{opacity:.84;}
+.btn-danger{color:var(--danger-text);border-color:var(--danger-text);}
+.btn-danger:hover{background:var(--danger-bg);}
+.btn-sm{padding:4px 9px;font-size:12px;}
+.btn-icon{background:none;border:none;cursor:pointer;color:var(--text-ter);padding:4px;border-radius:var(--radius);display:flex;align-items:center;justify-content:center;}
+.btn-icon:hover{color:var(--danger-text);background:var(--danger-bg);}
+.btn-icon.edit:hover{color:var(--info-text);background:var(--info-bg);}
+
+/* Tabela processos */
+.table-wrap{background:var(--bg);border:0.5px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;}
+table{width:100%;border-collapse:collapse;table-layout:fixed;}
+th{padding:9px 12px;text-align:left;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--text-sec);background:var(--bg-sec);border-bottom:0.5px solid var(--border);white-space:nowrap;}
+td{padding:9px 12px;border-bottom:0.5px solid var(--border);vertical-align:middle;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:var(--bg-sec);}
+.td-actions{display:flex;gap:5px;}
+
+/* Badges */
+.badge{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap;}
+.badge-success{background:var(--success-bg);color:var(--success-text);}
+.badge-danger{background:var(--danger-bg);color:var(--danger-text);}
+.badge-warning{background:var(--warning-bg);color:var(--warning-text);}
+.badge-neutral{background:var(--neutral-bg);color:var(--neutral-text);}
+.badge-info{background:var(--info-bg);color:var(--info-text);}
+
+/* Modal */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;align-items:flex-start;justify-content:center;padding:1.5rem 1rem;overflow-y:auto;}
+.overlay.open{display:flex;}
+.modal{background:var(--bg);border-radius:var(--radius-lg);border:0.5px solid var(--border);width:100%;max-width:580px;padding:1.5rem;margin:auto;}
+.modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem;}
+.modal-header h2{font-size:15px;font-weight:600;}
+.modal-close{background:none;border:none;cursor:pointer;color:var(--text-sec);font-size:20px;padding:2px 6px;border-radius:var(--radius);}
+.modal-close:hover{background:var(--bg-sec);}
+.modal-footer{display:flex;justify-content:flex-end;gap:8px;margin-top:1.25rem;padding-top:1.1rem;border-top:0.5px solid var(--border);}
+
+/* Form */
+.field{margin-bottom:.85rem;}
+.field label{display:block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--text-sec);margin-bottom:4px;}
+.field input,.field select,.field textarea{width:100%;padding:7px 10px;border:0.5px solid var(--border-med);border-radius:var(--radius);background:var(--bg);color:var(--text);font-size:13px;font-family:inherit;outline:none;}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--info-text);}
+.field textarea{resize:vertical;min-height:65px;}
+.field select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7' viewBox='0 0 10 7'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%236b6b66' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center;padding-right:26px;}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+@media(max-width:480px){.row2{grid-template-columns:1fr;}}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;}
+@media(max-width:500px){.row3{grid-template-columns:1fr 1fr;}}
+
+/* Seção separadora */
+.sep{border-top:0.5px solid var(--border);margin:1.1rem 0 1rem;padding-top:1rem;}
+.sec-title{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--text-sec);margin-bottom:.75rem;}
+
+/* Lista executados no modal de processo */
+.exec-list{display:flex;flex-direction:column;gap:5px;margin-bottom:7px;}
+.exec-item{display:flex;gap:6px;align-items:center;}
+.exec-item input{flex:1;}
+
+/* VIEW DETALHE PROCESSO */
+.view-wrap{display:none;}
+.view-wrap.open{display:block;}
+.list-wrap.hidden{display:none;}
+
+.back-bar{display:flex;align-items:center;gap:10px;margin-bottom:1.25rem;flex-wrap:wrap;}
+.back-bar h2{font-size:16px;font-weight:600;flex:1;}
+.back-bar .actions{display:flex;gap:7px;}
+
+/* Tabs executados */
+.exec-tabs{display:flex;gap:6px;margin-bottom:1rem;flex-wrap:wrap;}
+.exec-tab{padding:6px 14px;border-radius:999px;font-size:13px;font-weight:500;cursor:pointer;border:0.5px solid var(--border-med);background:var(--bg);color:var(--text-sec);transition:all .12s;}
+.exec-tab.active{background:var(--text);color:var(--bg);border-color:var(--text);}
+.exec-tab:hover:not(.active){background:var(--bg-sec);}
+
+/* Card executado */
+.exec-panel{display:none;}
+.exec-panel.active{display:block;}
+
+.exec-card{background:var(--bg);border:0.5px solid var(--border);border-radius:var(--radius-lg);padding:1.1rem 1.25rem;margin-bottom:1rem;}
+.exec-card-header{display:flex;align-items:center;gap:8px;margin-bottom:1rem;}
+.exec-card-header h3{font-size:14px;font-weight:600;flex:1;}
+.exec-card-header .exec-actions{display:flex;gap:6px;}
+
+/* Constrições */
+.constricoes-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:.75rem;}
+.constricoes-header .lbl{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--text-sec);}
+
+.constricao-list{display:flex;flex-direction:column;gap:8px;}
+.constricao-item{background:var(--bg-sec);border-radius:var(--radius);padding:.9rem 1rem;border:0.5px solid var(--border);}
+.constricao-header{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+.constricao-tipo{font-size:12px;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--info-bg);color:var(--info-text);}
+.constricao-meta{display:flex;gap:16px;font-size:12px;flex-wrap:wrap;margin-bottom:4px;}
+.constricao-meta .m-lbl{color:var(--text-sec);}
+.constricao-meta .m-val{color:var(--text);font-weight:500;}
+.constricao-obs{font-size:12px;color:var(--text-sec);margin-top:6px;padding-top:6px;border-top:0.5px solid var(--border);line-height:1.5;}
+.constricao-item .c-actions{display:flex;gap:5px;margin-left:auto;}
+
+.empty-constricoes{padding:1.5rem;text-align:center;color:var(--text-ter);font-size:13px;}
+
+/* Toast */
+.toast{position:fixed;bottom:1.5rem;right:1.5rem;background:var(--text);color:var(--bg);padding:9px 16px;border-radius:var(--radius);font-size:13px;z-index:999;opacity:0;transition:opacity .2s;pointer-events:none;}
+.toast.show{opacity:1;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="1" width="14" height="16" rx="2"/><path d="M5 6h8M5 9h8M5 12h5"/></svg>
+    Penhora de Bens
+  </div>
+  <div class="spacer"></div>
+  <span class="topbar-info" id="topbarInfo"></span>
+</div>
+
+<div class="container">
+
+  <!-- LISTA PROCESSOS -->
+  <div class="list-wrap" id="listWrap">
+    <div class="stats" id="statsGrid"></div>
+    <div class="toolbar">
+      <input type="text" id="searchInput" placeholder="Buscar por processo ou executado…" oninput="renderTable()">
+      <button class="btn btn-primary" onclick="openModalProcesso()">
+        <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6.5" y1="1" x2="6.5" y2="12"/><line x1="1" y1="6.5" x2="12" y2="6.5"/></svg>
+        Novo processo
+      </button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:220px">Processo</th>
+            <th style="width:220px">Executado(s)</th>
+            <th style="width:100px">Constrições</th>
+            <th style="width:130px">Ações</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+      <div id="emptyState" style="display:none;text-align:center;padding:3rem 1rem;color:var(--text-sec);font-size:13px;">
+        Nenhum processo cadastrado. Clique em <strong>Novo processo</strong> para começar.
+      </div>
+    </div>
+  </div>
+
+  <!-- DETALHE PROCESSO -->
+  <div class="view-wrap" id="viewWrap"></div>
+
+</div>
+
+<!-- MODAL: PROCESSO -->
+<div class="overlay" id="overlayProcesso">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="titleProcesso">Novo processo</h2>
+      <button class="modal-close" onclick="closeModalProcesso()">×</button>
+    </div>
+    <div class="field">
+      <label>Número do processo *</label>
+      <input type="text" id="fp_numero" placeholder="0000000-00.0000.0.00.0000">
+    </div>
+    <div class="sep">
+      <div class="sec-title">Executados</div>
+      <div class="exec-list" id="fpExecList"></div>
+      <button class="btn btn-sm" onclick="addExecField()" style="width:100%;justify-content:center">
+        <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="5.5" y1="1" x2="5.5" y2="10"/><line x1="1" y1="5.5" x2="10" y2="5.5"/></svg>
+        Adicionar executado
+      </button>
+    </div>
+    <div class="sep">
+      <div class="field"><label>Observações gerais</label><textarea id="fp_obs" placeholder="Anotações sobre o processo…"></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModalProcesso()">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveProcesso()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: CONSTRIÇÃO -->
+<div class="overlay" id="overlayConstricao">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="titleConstricao">Nova constrição</h2>
+      <button class="modal-close" onclick="closeModalConstricao()">×</button>
+    </div>
+    <div class="field">
+      <label>Tipo de constrição *</label>
+      <select id="fc_tipo" onchange="toggleOutroTipo()">
+        <option value="">— selecionar —</option>
+        <option value="Sisbajud">Sisbajud</option>
+        <option value="Renajud">Renajud</option>
+        <option value="Infojud">Infojud</option>
+        <option value="Serasajud">Serasajud</option>
+        <option value="Spider">Spider</option>
+        <option value="CNIB">CNIB</option>
+        <option value="Outro">Outro</option>
+      </select>
+    </div>
+    <div class="field" id="fc_outro_wrap" style="display:none">
+      <label>Especificar tipo</label>
+      <input type="text" id="fc_outro" placeholder="Descreva o tipo de constrição">
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label>Data do pedido</label>
+        <input type="date" id="fc_data">
+      </div>
+      <div class="field">
+        <label>Fls. do processo</label>
+        <input type="text" id="fc_fls" placeholder="ex: 45, 45-47">
+      </div>
+    </div>
+    <div class="field">
+      <label>Resultado</label>
+      <select id="fc_resultado">
+        <option value="">— selecionar —</option>
+        <option value="positivo">Positivo (bens encontrados / restrição efetivada)</option>
+        <option value="negativo">Negativo</option>
+        <option value="pendente">Pendente</option>
+        <option value="cancelado">Cancelado / Levantado</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Observações</label>
+      <textarea id="fc_obs" placeholder="Detalhes do resultado, valores, bens encontrados…"></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModalConstricao()">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveConstricao()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SK = 'penhora_v2';
+let processos = [];
+let editProcId = null;
+let editConstricao = { procId: null, execIdx: null, constId: null };
+let currentDetail = null;
+let currentExecTab = 0;
+
+function loadData() {
+  try { processos = JSON.parse(localStorage.getItem(SK) || '[]'); } catch(e) { processos = []; }
+}
+function saveData() { localStorage.setItem(SK, JSON.stringify(processos)); }
+
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function fmtDate(d) { if(!d) return '—'; const [y,m,day]=d.split('-'); return `${day}/${m}/${y}`; }
+function uid() { return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+
+function toast(msg) {
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+function badge(r) {
+  if(!r) return '<span class="badge badge-neutral">—</span>';
+  if(r==='positivo') return '<span class="badge badge-success">✓ Positivo</span>';
+  if(r==='negativo') return '<span class="badge badge-danger">✗ Negativo</span>';
+  if(r==='pendente') return '<span class="badge badge-warning">⏳ Pendente</span>';
+  if(r==='cancelado') return '<span class="badge badge-neutral">↩ Cancelado</span>';
+  return '';
+}
+
+/* ===== STATS ===== */
+function renderStats() {
+  const total = processos.length;
+  let totalConst = 0, positivos = 0, pendentes = 0;
+  processos.forEach(p => {
+    (p.executados||[]).forEach(e => {
+      (e.constricoes||[]).forEach(c => {
+        totalConst++;
+        if(c.resultado==='positivo') positivos++;
+        if(c.resultado==='pendente') pendentes++;
+      });
+    });
+  });
+  document.getElementById('statsGrid').innerHTML = `
+    <div class="stat-card"><div class="val">${total}</div><div class="lbl">Processos</div></div>
+    <div class="stat-card"><div class="val">${totalConst}</div><div class="lbl">Total de constrições</div></div>
+    <div class="stat-card"><div class="val" style="color:var(--success-text)">${positivos}</div><div class="lbl">Positivas</div></div>
+    <div class="stat-card"><div class="val" style="color:var(--warning-text)">${pendentes}</div><div class="lbl">Pendentes</div></div>
+  `;
+  document.getElementById('topbarInfo').textContent = total ? `${total} processo${total!==1?'s':''}` : '';
+}
+
+/* ===== TABELA ===== */
+function renderTable() {
+  const q = document.getElementById('searchInput').value.toLowerCase().trim();
+  const filtered = processos.filter(p =>
+    p.numero.toLowerCase().includes(q) ||
+    (p.executados||[]).some(e=>e.nome.toLowerCase().includes(q))
+  );
+  const tbody = document.getElementById('tableBody');
+  const empty = document.getElementById('emptyState');
+  if(!filtered.length){ tbody.innerHTML=''; empty.style.display=''; return; }
+  empty.style.display='none';
+  tbody.innerHTML = filtered.map(p => {
+    const nomes = (p.executados||[]).map(e=>esc(e.nome)).join(', ') || '—';
+    const totalC = (p.executados||[]).reduce((a,e)=>a+(e.constricoes||[]).length,0);
+    return `<tr>
+      <td><a href="#" onclick="showDetail('${p.id}');return false;" style="font-weight:600;color:var(--info-text)">${esc(p.numero)}</a></td>
+      <td style="color:var(--text-sec);font-size:12px">${nomes}</td>
+      <td><span class="badge badge-neutral">${totalC} item${totalC!==1?'s':''}</span></td>
+      <td><div class="td-actions">
+        <button class="btn btn-sm" onclick="showDetail('${p.id}')" title="Ver">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="6" r="2"/><path d="M1 6s2-4 5-4 5 4 5 4-2 4-5 4-5-4-5-4z"/></svg>
+        </button>
+        <button class="btn btn-sm" onclick="openModalProcesso('${p.id}')" title="Editar">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8.5 1.5l2 2-7 7H1.5v-2l7-7z"/></svg>
+        </button>
+        <button class="btn btn-sm btn-danger" onclick="deleteProcesso('${p.id}')" title="Excluir">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 3h8M4 3V2h4v1M5 5v4M7 5v4M3 3l.5 7h5l.5-7"/></svg>
+        </button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+/* ===== MODAL PROCESSO ===== */
+function openModalProcesso(id) {
+  editProcId = id || null;
+  document.getElementById('titleProcesso').textContent = id ? 'Editar processo' : 'Novo processo';
+  document.getElementById('fpExecList').innerHTML = '';
+  document.getElementById('fp_numero').value = '';
+  document.getElementById('fp_obs').value = '';
+  if(id) {
+    const p = processos.find(x=>x.id===id);
+    if(p) {
+      document.getElementById('fp_numero').value = p.numero||'';
+      document.getElementById('fp_obs').value = p.obs||'';
+      (p.executados||[]).forEach(e=>addExecField(e.nome));
+    }
+  }
+  if(!document.querySelectorAll('#fpExecList .exec-item').length) addExecField();
+  document.getElementById('overlayProcesso').classList.add('open');
+}
+function closeModalProcesso() { document.getElementById('overlayProcesso').classList.remove('open'); }
+function addExecField(val='') {
+  const list = document.getElementById('fpExecList');
+  const div = document.createElement('div'); div.className='exec-item';
+  div.innerHTML=`<input type="text" placeholder="Nome completo do executado" value="${esc(val)}">
+    <button class="btn-icon" onclick="this.parentElement.remove()" title="Remover" aria-label="Remover">
+      <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="2" y1="2" x2="11" y2="11"/><line x1="11" y1="2" x2="2" y2="11"/></svg>
+    </button>`;
+  list.appendChild(div);
+}
+function saveProcesso() {
+  const numero = document.getElementById('fp_numero').value.trim();
+  if(!numero){ alert('Informe o número do processo.'); return; }
+  const nomes = [...document.querySelectorAll('#fpExecList input')].map(i=>i.value.trim()).filter(Boolean);
+  if(editProcId) {
+    const p = processos.find(x=>x.id===editProcId);
+    if(p) {
+      p.numero = numero;
+      p.obs = document.getElementById('fp_obs').value;
+      // preserva constrições existentes, adiciona novos executados
+      const novos = nomes.map(nome => {
+        const ex = (p.executados||[]).find(e=>e.nome===nome);
+        return ex || { id: uid(), nome, constricoes: [] };
+      });
+      p.executados = novos;
+      p.updatedAt = new Date().toISOString();
+    }
+  } else {
+    processos.unshift({
+      id: uid(), numero, obs: document.getElementById('fp_obs').value,
+      executados: nomes.map(nome=>({ id: uid(), nome, constricoes: [] })),
+      createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
+    });
+  }
+  saveData(); closeModalProcesso(); renderTable(); renderStats();
+  toast(editProcId ? 'Processo atualizado.' : 'Processo cadastrado.');
+  if(currentDetail && editProcId===currentDetail) renderDetail(currentDetail, currentExecTab);
+}
+function deleteProcesso(id) {
+  const p = processos.find(x=>x.id===id);
+  if(!p || !confirm(`Excluir o processo ${p.numero}?`)) return;
+  processos = processos.filter(x=>x.id!==id);
+  saveData(); renderTable(); renderStats();
+  if(currentDetail===id) closeDetail();
+  toast('Processo excluído.');
+}
+
+/* ===== MODAL CONSTRIÇÃO ===== */
+function openModalConstricao(procId, execIdx, constId) {
+  editConstricao = { procId, execIdx, constId: constId||null };
+  document.getElementById('titleConstricao').textContent = constId ? 'Editar constrição' : 'Nova constrição';
+  ['fc_tipo','fc_outro','fc_data','fc_fls','fc_resultado','fc_obs'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
+  document.getElementById('fc_outro_wrap').style.display='none';
+  if(constId) {
+    const p = processos.find(x=>x.id===procId);
+    const e = p?.executados?.[execIdx];
+    const c = (e?.constricoes||[]).find(x=>x.id===constId);
+    if(c) {
+      const tipos = ['Sisbajud','Renajud','Infojud','Serasajud','Spider','CNIB','Outro'];
+      if(tipos.includes(c.tipo)) { document.getElementById('fc_tipo').value=c.tipo; }
+      else { document.getElementById('fc_tipo').value='Outro'; document.getElementById('fc_outro').value=c.tipo; }
+      document.getElementById('fc_data').value=c.data||'';
+      document.getElementById('fc_fls').value=c.fls||'';
+      document.getElementById('fc_resultado').value=c.resultado||'';
+      document.getElementById('fc_obs').value=c.obs||'';
+      toggleOutroTipo();
+    }
+  }
+  document.getElementById('overlayConstricao').classList.add('open');
+}
+function closeModalConstricao() { document.getElementById('overlayConstricao').classList.remove('open'); }
+function toggleOutroTipo() {
+  const v = document.getElementById('fc_tipo').value;
+  document.getElementById('fc_outro_wrap').style.display = v==='Outro' ? '' : 'none';
+}
+function saveConstricao() {
+  let tipo = document.getElementById('fc_tipo').value;
+  if(!tipo){ alert('Selecione o tipo de constrição.'); return; }
+  if(tipo==='Outro') { tipo = document.getElementById('fc_outro').value.trim() || 'Outro'; }
+  const { procId, execIdx, constId } = editConstricao;
+  const p = processos.find(x=>x.id===procId);
+  if(!p) return;
+  const e = p.executados[execIdx];
+  if(!e) return;
+  const c = { id: constId||uid(), tipo,
+    data: document.getElementById('fc_data').value,
+    fls: document.getElementById('fc_fls').value.trim(),
+    resultado: document.getElementById('fc_resultado').value,
+    obs: document.getElementById('fc_obs').value,
+    updatedAt: new Date().toISOString()
+  };
+  if(constId) {
+    const idx = e.constricoes.findIndex(x=>x.id===constId);
+    if(idx>=0) e.constricoes[idx]=c;
+  } else { e.constricoes.push(c); }
+  saveData(); closeModalConstricao(); renderStats();
+  renderDetail(procId, execIdx);
+  toast(constId ? 'Constrição atualizada.' : 'Constrição adicionada.');
+}
+function deleteConstricao(procId, execIdx, constId) {
+  if(!confirm('Excluir esta constrição?')) return;
+  const p = processos.find(x=>x.id===procId);
+  if(!p) return;
+  p.executados[execIdx].constricoes = (p.executados[execIdx].constricoes||[]).filter(x=>x.id!==constId);
+  saveData(); renderStats(); renderDetail(procId, execIdx);
+  toast('Constrição excluída.');
+}
+
+/* ===== DETALHE PROCESSO ===== */
+function showDetail(id, execTab) {
+  currentDetail = id;
+  currentExecTab = execTab||0;
+  document.getElementById('listWrap').classList.add('hidden');
+  document.getElementById('viewWrap').classList.add('open');
+  renderDetail(id, execTab||0);
+}
+function closeDetail() {
+  currentDetail = null;
+  document.getElementById('viewWrap').classList.remove('open');
+  document.getElementById('listWrap').classList.remove('hidden');
+  renderTable();
+}
+
+function renderDetail(procId, activeExec) {
+  const p = processos.find(x=>x.id===procId);
+  if(!p) return;
+  currentExecTab = activeExec||0;
+  const vw = document.getElementById('viewWrap');
+
+  const execTabs = (p.executados||[]).map((e,i)=>
+    `<button class="exec-tab${i===activeExec?' active':''}" onclick="renderDetail('${procId}',${i})">${esc(e.nome)}</button>`
+  ).join('');
+
+  const execPanels = (p.executados||[]).map((e,i) => {
+    const constricoes = (e.constricoes||[]).map(c => `
+      <div class="constricao-item">
+        <div class="constricao-header">
+          <span class="constricao-tipo">${esc(c.tipo)}</span>
+          ${badge(c.resultado)}
+          <div class="c-actions">
+            <button class="btn-icon edit" onclick="openModalConstricao('${procId}',${i},'${c.id}')" title="Editar">
+              <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9.5 1.5l2 2-7 7H2.5v-2l7-7z"/></svg>
+            </button>
+            <button class="btn-icon" onclick="deleteConstricao('${procId}',${i},'${c.id}')" title="Excluir">
+              <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 4h9M5 4V3h3v1M4 4l.5 7h4l.5-7"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="constricao-meta">
+          <div><span class="m-lbl">Data do pedido: </span><span class="m-val">${fmtDate(c.data)}</span></div>
+          <div><span class="m-lbl">Fls.: </span><span class="m-val">${esc(c.fls)||'—'}</span></div>
+        </div>
+        ${c.obs?`<div class="constricao-obs">${esc(c.obs)}</div>`:''}
+      </div>
+    `).join('');
+
+    return `<div class="exec-panel${i===activeExec?' active':''}" id="panel_${procId}_${i}">
+      <div class="exec-card">
+        <div class="exec-card-header">
+          <h3>${esc(e.nome)}</h3>
+        </div>
+        <div class="constricoes-header">
+          <span class="lbl">Constrições (${(e.constricoes||[]).length})</span>
+          <button class="btn btn-sm btn-primary" onclick="openModalConstricao('${procId}',${i})">
+            <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="5.5" y1="1" x2="5.5" y2="10"/><line x1="1" y1="5.5" x2="10" y2="5.5"/></svg>
+            Adicionar constrição
+          </button>
+        </div>
+        ${(e.constricoes||[]).length
+          ? `<div class="constricao-list">${constricoes}</div>`
+          : `<div class="empty-constricoes">Nenhuma constrição cadastrada para este executado.</div>`
+        }
+      </div>
+    </div>`;
+  }).join('');
+
+  vw.innerHTML = `
+    <div class="back-bar">
+      <button class="btn" onclick="closeDetail()">
+        <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="8 2 3 6.5 8 11"/><line x1="3" y1="6.5" x2="12" y2="6.5"/></svg>
+        Voltar
+      </button>
+      <h2>${esc(p.numero)}</h2>
+      <div class="actions">
+        <button class="btn" onclick="openModalProcesso('${p.id}')">
+          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9.5 1.5l2 2-7 7H2.5v-2l7-7z"/></svg>
+          Editar
+        </button>
+        <button class="btn btn-danger" onclick="deleteProcesso('${p.id}');closeDetail()">
+          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 4h9M5 4V3h3v1M4 4l.5 7h4l.5-7"/></svg>
+          Excluir
+        </button>
+      </div>
+    </div>
+
+    ${p.obs?`<div style="background:var(--bg);border:0.5px solid var(--border);border-radius:var(--radius-lg);padding:1rem 1.25rem;margin-bottom:1rem;font-size:13px;color:var(--text-sec)">${esc(p.obs)}</div>`:''}
+
+    ${(p.executados||[]).length ? `
+      <div class="exec-tabs">${execTabs}</div>
+      ${execPanels}
+    ` : `<div style="text-align:center;padding:2rem;color:var(--text-ter);font-size:13px">Nenhum executado cadastrado. Edite o processo para adicionar.</div>`}
+  `;
+}
+
+/* Fechar modais com Escape */
+document.addEventListener('keydown', e => {
+  if(e.key==='Escape'){
+    closeModalProcesso();
+    closeModalConstricao();
+  }
+});
+['overlayProcesso','overlayConstricao'].forEach(id=>{
+  document.getElementById(id).addEventListener('click', e=>{ if(e.target===e.currentTarget){ closeModalProcesso(); closeModalConstricao(); }});
+});
+
+loadData(); renderTable(); renderStats();
+</script>
+</body>
+</html>
